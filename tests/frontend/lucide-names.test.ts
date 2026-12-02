@@ -71,4 +71,9 @@ describe("Lucide names are canonical, not aliases", () => {
     const icon = (manifest as { icon?: string }).icon;
     if (icon) expect(canonical.has(icon)).toBe(true);
   });
+
+  it("uses canonical names for menu, palette, and interim badge fallback", () => {
+    expect(canonical.has("Palette")).toBe(true);
+    expect(canonical.has("Server")).toBe(true);
+  });
 });

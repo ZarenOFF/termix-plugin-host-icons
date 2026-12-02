@@ -1,100 +1,139 @@
 import {
   useTranslation,
+  type DataResult,
+  type DataValue,
   type PluginHostRecord,
 } from "@termix-ssh/plugin-sdk/frontend";
-import { LayeredIcon } from "./LayeredIcon";
-import { iconLabel, isCustomIcon, type ResolvedHostIcon } from "./icons";
+import { canChangeIcon } from "./change-icon";
+import {
+  EMPTY_SLOT_IMAGE,
+  buildHostIconValue,
+  useRasterizedIcons,
+  useThemeIconColor,
+} from "./host-icon-data";
+import { iconLabel, isBrandIcon, isCustomIcon, isTextIcon } from "./icons";
 import { useLibrary } from "./library";
 import { useIconLayout, type Preferences } from "./preferences";
 import { resolveAppearance } from "./rules";
 
 export const BADGE_ID = "host-icon";
 
-/**
- * Runs before every other plugin's badge. Where the badge shows in the row
- * is up to host-icons.css and the user's Icon position setting.
- */
+/** Runs before other plugins' host icons and badges. */
 export const BADGE_ORDER = -100;
 
 /**
- * What the badge draws, from what has been worked out for a host: its icon
- * (null for none), and whether the large layout needs an empty slot to line
- * names up.
+ * Leading host icon hook for Termix 26.12+ (`app.registerHostIcon`).
+ * Active when the user's position is "leading" (the default). Serializes
+ * Lucide icons, brand logos, text icons, uploaded images, and corner badges
+ * at the user's Icon size setting (50-100% of the slot). When `skipEmptySlot`
+ * is off and at least one host has an icon, emits a transparent SVG so
+ * layouts align host names.
  */
-export function HostIconMarkup({
-  position,
-  resolved,
-  rule,
-  label,
-  emptySlot,
-}: {
-  position: string;
-  resolved: ResolvedHostIcon | null;
-  rule?: boolean;
-  label?: string;
-  emptySlot?: boolean;
-}) {
-  if (!resolved) {
-    if (!emptySlot) return null;
-    return (
-      <span
-        data-testid="host-icon-slot"
-        data-host-icon-position="large"
-        aria-hidden
-        className="flex shrink-0"
-      />
-    );
-  }
-  return (
-    <span
-      data-testid="host-icon-badge"
-      data-host-icon-position={position}
-      data-host-icon-source={rule ? "rule" : undefined}
-      title={label}
-      aria-label={label}
-      role="img"
-      className="flex items-center shrink-0 text-muted-foreground"
-    >
-      <LayeredIcon
-        icon={resolved.icon}
-        color={resolved.color}
-        badge={resolved.badge}
-        badgeColor={resolved.badgeColor}
-        className="size-3.5"
-      />
-    </span>
-  );
+export function createHostIconValue(preferences: Preferences) {
+  return function useHostIconValue(host: PluginHostRecord): DataResult {
+    const { t } = useTranslation();
+    useLibrary();
+    const themeColor = useThemeIconColor();
+    useRasterizedIcons();
+    const { position, size, anyIcon, skipEmptySlot, rules } =
+      useIconLayout(preferences);
+    if (position !== "leading") return null;
+
+    const { resolved } = resolveAppearance(host, rules);
+    if (!resolved) {
+      if (anyIcon && !skipEmptySlot) {
+        return { shape: "icon", image: EMPTY_SLOT_IMAGE };
+      }
+      return null;
+    }
+    if (isCustomIcon(resolved.icon) && resolved.icon.pending) return null;
+
+    const label = iconLabel(resolved.icon, t);
+    return buildHostIconValue(resolved, label, themeColor, size / 100);
+  };
 }
 
 /**
- * Every host gets the badge, because a host without an icon may still need
- * an empty slot to line up with the large icons. The component
- * decides, and draws the icon of the first matching rule for a host that has
- * none.
+ * Trailing host badge hook (`app.registerHostBadge`).
+ * Active only when position is "after", drawing the host's icon and corner
+ * badge after the host name (clickable to open Change icon). When position
+ * is "leading", returns null because `registerHostIcon` draws both the icon
+ * and its corner badge on the left.
  */
-export function createHostIconBadge(preferences: Preferences) {
-  return function HostIconBadge({ host }: { host: PluginHostRecord }) {
+export function createHostIconBadgeValue(
+  preferences: Preferences,
+  editActionId?: string,
+) {
+  return function useHostIconBadgeValue(host: PluginHostRecord): DataResult {
     const { t } = useTranslation();
-    // Badges never ask the server: the overlay loads the library, and this
-    // redraws when it changes.
     useLibrary();
-    const { position, anyIcon, skipEmptySlot, rules } =
-      useIconLayout(preferences);
-    const { resolved, rule } = resolveAppearance(host, rules);
-    // An uploaded icon the library has not loaded yet is an empty slot with
-    // no name to announce.
-    const label =
-      resolved && !(isCustomIcon(resolved.icon) && resolved.icon.pending)
-        ? iconLabel(resolved.icon, t)
-        : undefined;
-    return (
-      <HostIconMarkup
-        position={position}
-        resolved={resolved}
-        rule={rule !== null}
-        label={label}
-        emptySlot={position === "large" && anyIcon && !skipEmptySlot}
-      />
-    );
+    const { position, rules } = useIconLayout(preferences);
+    if (position !== "after") return null;
+
+    const { resolved } = resolveAppearance(host, rules);
+    if (!resolved) return null;
+    if (isCustomIcon(resolved.icon) && resolved.icon.pending) return null;
+
+    const actionId =
+      editActionId && canChangeIcon(host) ? editActionId : undefined;
+    const label = iconLabel(resolved.icon, t);
+    const color = resolved.color ?? undefined;
+    const parts: DataValue[] = [];
+
+    if (isTextIcon(resolved.icon)) {
+      if (resolved.icon.style === "plain") {
+        parts.push({
+          shape: "text",
+          text: resolved.icon.text,
+          tooltip: label,
+          ...(color ? { color } : {}),
+          ...(actionId ? { actionId } : {}),
+        });
+      } else {
+        parts.push({
+          shape: "badge",
+          variant: resolved.icon.style === "plate" ? "filled" : "outline",
+          label: resolved.icon.text,
+          tooltip: label,
+          ...(color ? { color } : {}),
+          ...(actionId ? { actionId } : {}),
+        });
+      }
+    } else if (!isBrandIcon(resolved.icon) && !isCustomIcon(resolved.icon)) {
+      parts.push({
+        shape: "badge",
+        variant: "icon",
+        icon: resolved.icon.lucide,
+        label,
+        tooltip: label,
+        ...(color ? { color } : {}),
+        ...(actionId ? { actionId } : {}),
+      });
+    } else {
+      parts.push({
+        shape: "badge",
+        variant: "icon",
+        icon: "Server",
+        label,
+        tooltip: label,
+        ...(color ? { color } : {}),
+        ...(actionId ? { actionId } : {}),
+      });
+    }
+
+    if (resolved.badge) {
+      if (resolved.badge.kind === "dot") {
+        parts.push({ shape: "dot", tone: "default", label });
+      } else {
+        parts.push({
+          shape: "badge",
+          variant: "filled",
+          label: resolved.badge.text,
+          ...(resolved.badgeColor ? { color: resolved.badgeColor } : {}),
+        });
+      }
+    }
+
+    return parts.length === 1 ? parts[0]! : parts;
   };
 }

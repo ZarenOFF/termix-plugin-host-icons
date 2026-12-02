@@ -13,6 +13,11 @@ import {
 import { AppearanceEditor, type Appearance } from "./appearance-editor";
 import { LayeredIcon } from "./LayeredIcon";
 import {
+  OPEN_RULE_LOOK_ACTION,
+  invokePrivate,
+  isViewFrame,
+} from "./frame-bridge";
+import {
   findIcon,
   iconLabel,
   isCustomIcon,
@@ -102,7 +107,19 @@ export function RuleLook({
             data-testid="rule-look"
             data-look-icon={rule.icon}
             className={`${tile} ${hasIcon ? "" : "border-dashed"}`}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              if (isViewFrame()) {
+                void invokePrivate(
+                  OPEN_RULE_LOOK_ACTION,
+                  { rule, n },
+                  (patch: Partial<IconRule>) => {
+                    if (Object.keys(patch).length > 0) onChange(patch);
+                  },
+                );
+                return;
+              }
+              setOpen(true);
+            }}
           >
             <LookIcon look={lookOf(rule)} size="size-5" />
           </button>
@@ -124,7 +141,7 @@ export function RuleLook({
   );
 }
 
-function RuleLookDialog({
+export function RuleLookDialog({
   rule,
   n,
   onClose,

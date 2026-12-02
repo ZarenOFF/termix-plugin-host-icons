@@ -17,6 +17,7 @@ async function context() {
     capabilities: manifest.capabilities,
     db: db.database,
     router: () => express.Router(),
+    sandbox: true,
   });
   return { db, mock };
 }
@@ -39,6 +40,7 @@ describe("backend", () => {
       capabilities: manifest.capabilities,
       db: db.database,
       router: () => express.Router(),
+      sandbox: true,
     });
     await expect(activate(second.ctx)).resolves.toBeUndefined();
     await deactivate();

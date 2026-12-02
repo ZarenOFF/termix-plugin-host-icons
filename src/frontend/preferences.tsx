@@ -20,40 +20,26 @@ import {
   type RuleList,
 } from "./rules";
 
-/** User setting key, as declared in manifest.json. */
+/** User setting keys, as declared in manifest.json. */
 export const POSITION_KEY = "position";
 export const SKIP_EMPTY_SLOT_KEY = "skipEmptySlot";
 export const SIZE_KEY = "size";
-export const FOLDER_SIZE_KEY = "folderSize";
 
-/** Icon size in percent, as the manifest's number field bounds it. */
+/** Icon size in percent inside Termix's leading icon slot (50-100%). */
 export const DEFAULT_SIZE = 100;
 export const MIN_SIZE = 50;
-export const MAX_SIZE = 150;
+export const MAX_SIZE = 100;
 
-/** Folder icon size in percent of the layout's own folder icon. */
-export const MIN_FOLDER_SIZE = 75;
-export const MAX_FOLDER_SIZE = 200;
-
-/** host-icons.css scales every icon size and the large slot by this. */
+/** Scales picker previews to match the user's Icon size setting. */
 export const SCALE_PROPERTY = "--host-icons-scale";
 
 /**
- * The list's icon size for the position, before scaling. host-icons.css
- * draws the picker's icons at it, so they show at the size the list will.
+ * The list's icon size for the position, before scaling. host-icons.css draws
+ * the picker's icons at it so previews match the Hosts list.
  */
 export const BASE_PROPERTY = "--host-icons-base";
 
-/**
- * The Folder icon size setting (1 = 100%). Set on the root, with
- * FOLDER_ATTRIBUTE, only while it isn't 100%; host-icons.css matches the
- * Classic Layout's folder rows only under the attribute, so at 100% folders
- * keep whatever size the layout gives them.
- */
-export const FOLDER_SCALE_PROPERTY = "--host-icons-folder-scale";
-export const FOLDER_ATTRIBUTE = "data-host-icons-folders";
-
-/** A stored percent, rounded and put inside min-max; 100 when unusable. */
+/** A stored percent, rounded and clamped to min-max; DEFAULT_SIZE when unusable. */
 export function normalizePercent(
   value: unknown,
   min: number,
@@ -69,45 +55,42 @@ export function normalizeSize(value: unknown): number {
   return normalizePercent(value, MIN_SIZE, MAX_SIZE);
 }
 
-export function normalizeFolderSize(value: unknown): number {
-  return normalizePercent(value, MIN_FOLDER_SIZE, MAX_FOLDER_SIZE);
-}
-
-export const ICON_POSITIONS = ["large", "small", "after"] as const;
+export const ICON_POSITIONS = ["leading", "after"] as const;
 
 /**
- * large: a big icon left of the host row, the height of the row.
- * small: a small icon right before the host name.
- * after: a small icon after the host name, where badges normally go.
+ * leading: drawn left of the host name via Termix's registerHostIcon slot.
+ * after: drawn after the host name via registerHostBadge.
  */
 export type IconPosition = (typeof ICON_POSITIONS)[number];
 
-export const DEFAULT_POSITION: IconPosition = "large";
+export const DEFAULT_POSITION: IconPosition = "leading";
 
-/** The sizes host-icons.css gives the icon in the list, at 100%. */
 const BASE_SIZE: Record<IconPosition, string> = {
-  large: "1.375rem",
-  small: "0.875rem",
+  leading: "1.375rem",
   after: "0.875rem",
 };
 
+/**
+ * Normalizes a stored position. Legacy "large" and "small" values map to
+ * "leading" so existing user settings keep showing icons left of the name.
+ */
 export function normalizePosition(value: unknown): IconPosition {
-  return ICON_POSITIONS.includes(value as IconPosition)
-    ? (value as IconPosition)
-    : DEFAULT_POSITION;
+  return value === "after" ? "after" : DEFAULT_POSITION;
 }
 
 /**
  * What every host row needs to place and choose its icon, worked out once:
- * the user's icon position, their rules, and whether any host has an icon at
+ * the user's icon position, size, rules, and whether any host has an icon at
  * all. Each row asking useSettings itself would be one request per host.
  */
 export interface IconLayout {
   position: IconPosition;
+  /** Icon size in percent (50-100) inside Termix's leading icon slot. */
+  size: number;
   /**
-   * Some host has an icon, its own or one a rule gives it. Large icons then
-   * keep an empty slot on hosts without one, so names line up; with no icons
-   * anywhere, rows stay as the layout draws them.
+   * Some host has an icon, its own or one a rule gives it. Leading icons can
+   * then keep an empty slot on hosts without one, so names line up; with no
+   * icons anywhere, rows stay as the layout draws them.
    */
   anyIcon: boolean;
   /** The user turned the empty slot off: only hosts with an icon move over. */
@@ -125,6 +108,7 @@ export interface Preferences {
 export function createPreferences(): Preferences {
   let layout: IconLayout = {
     position: DEFAULT_POSITION,
+    size: DEFAULT_SIZE,
     anyIcon: false,
     skipEmptySlot: true,
     rules: NO_RULES,
@@ -135,6 +119,7 @@ export function createPreferences(): Preferences {
     set: (next) => {
       if (
         next.position === layout.position &&
+        next.size === layout.size &&
         next.anyIcon === layout.anyIcon &&
         next.skipEmptySlot === layout.skipEmptySlot &&
         sameRuleLists(next.rules, layout.rules)
@@ -163,8 +148,8 @@ export function useIconLayout(preferences: Preferences): IconLayout {
  * the user saves a setting, and useHosts follows the host list, so rows
  * follow both without a reload. It also loads the library of uploaded icons
  * into its store, and again for an uploaded id it does not know; whoever
- * changes the library refreshes that store, and the badges, which only read
- * it, follow.
+ * changes the library refreshes that store, and the host icons, which only
+ * read it, follow.
  */
 export function createPreferencesSync(preferences: Preferences) {
   return function HostIconsPreferences() {
@@ -195,6 +180,9 @@ export function createPreferencesSync(preferences: Preferences) {
     const position = loaded
       ? normalizePosition(values[POSITION_KEY])
       : preferences.get().position;
+    const size = loaded
+      ? normalizeSize(values[SIZE_KEY])
+      : preferences.get().size;
     const skipEmptySlot = loaded
       ? values[SKIP_EMPTY_SLOT_KEY] !== false
       : preferences.get().skipEmptySlot;
@@ -213,8 +201,8 @@ export function createPreferencesSync(preferences: Preferences) {
       (host) => resolveAppearance(host, rules).resolved !== null,
     );
     useEffect(() => {
-      preferences.set({ position, anyIcon, skipEmptySlot, rules });
-    }, [position, anyIcon, skipEmptySlot, rules]);
+      preferences.set({ position, size, anyIcon, skipEmptySlot, rules });
+    }, [position, size, anyIcon, skipEmptySlot, rules]);
     // Text icons are typed, not listed, so the Text filter offers these
     // again; the picker's first section shows every icon in use.
     useEffect(() => {
@@ -222,17 +210,15 @@ export function createPreferencesSync(preferences: Preferences) {
       usedTextIcons.set(collectTextIcons(hosts, rawRules));
       usedIcons.set(collectUsedIcons(hosts, rawRules));
     }, [hosts, loaded, values]);
-    // The large icon's room is padding on the row's text column, which can't
-    // read a variable from the badge inside it, so the scale sits on the root.
-    const size = loaded ? normalizeSize(values[SIZE_KEY]) : null;
+    const scale = loaded ? String(size / 100) : null;
     useEffect(() => {
-      if (size === null) return;
+      if (scale === null) return;
       const root = document.documentElement.style;
-      root.setProperty(SCALE_PROPERTY, String(size / 100));
+      root.setProperty(SCALE_PROPERTY, scale);
       return () => {
         root.removeProperty(SCALE_PROPERTY);
       };
-    }, [size]);
+    }, [scale]);
     const base = loaded ? BASE_SIZE[position] : null;
     useEffect(() => {
       if (base === null) return;
@@ -242,19 +228,6 @@ export function createPreferencesSync(preferences: Preferences) {
         root.removeProperty(BASE_PROPERTY);
       };
     }, [base]);
-    const folderSize = loaded
-      ? normalizeFolderSize(values[FOLDER_SIZE_KEY])
-      : DEFAULT_SIZE;
-    useEffect(() => {
-      if (folderSize === DEFAULT_SIZE) return;
-      const root = document.documentElement;
-      root.style.setProperty(FOLDER_SCALE_PROPERTY, String(folderSize / 100));
-      root.setAttribute(FOLDER_ATTRIBUTE, "");
-      return () => {
-        root.style.removeProperty(FOLDER_SCALE_PROPERTY);
-        root.removeAttribute(FOLDER_ATTRIBUTE);
-      };
-    }, [folderSize]);
     return null;
   };
 }

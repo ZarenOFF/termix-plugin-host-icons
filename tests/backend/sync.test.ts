@@ -24,6 +24,7 @@ async function setup() {
     capabilities: manifest.capabilities,
     db: db.database,
     router: () => express.Router(),
+    sandbox: true,
   });
   await activate(mock.ctx);
   return mock;

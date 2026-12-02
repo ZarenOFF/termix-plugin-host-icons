@@ -44,58 +44,26 @@ describe("Priority order help", () => {
     });
   });
 
-  it("shows the line closed, with an info icon", async () => {
+  it("shows the button closed with an info icon and ignores hover", async () => {
     const button = await renderHelp();
-    expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(button.querySelector("svg")).toBeTruthy();
+    expect(memo()).toBeNull();
+    fireEvent.mouseEnter(button);
     expect(memo()).toBeNull();
   });
 
-  it("opens on hover and closes when the pointer leaves", async () => {
-    const button = await renderHelp();
-    fireEvent.mouseEnter(button);
-    expect(memo()).toBeTruthy();
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.mouseLeave(button);
-    await waitFor(() => expect(memo()).toBeNull());
-  });
-
-  it("opens on keyboard focus and closes on blur", async () => {
-    const button = await renderHelp();
-    fireEvent.focus(button);
-    expect(memo()).toBeTruthy();
-    fireEvent.blur(button);
-    await waitFor(() => expect(memo()).toBeNull());
-  });
-
-  it("stays open after a click or tap, and a second click closes it", async () => {
-    const button = await renderHelp();
-    // A tap sends the emulated mouse enter first, then the click.
-    fireEvent.mouseEnter(button);
-    fireEvent.click(button);
-    fireEvent.mouseLeave(button);
-    await new Promise((done) => setTimeout(done, 250));
-    expect(memo()).toBeTruthy();
-    fireEvent.click(button);
-    await waitFor(() => expect(memo()).toBeNull());
-  });
-
-  it("closes on Escape", async () => {
+  it("opens a compact dialog on click with all three lines and closes on Escape", async () => {
     const button = await renderHelp();
     fireEvent.click(button);
-    expect(memo()).toBeTruthy();
-    fireEvent.keyDown(button, { key: "Escape" });
-    await waitFor(() => expect(memo()).toBeNull());
-  });
-
-  it("lists the three lines of the memo", async () => {
-    const button = await renderHelp();
-    fireEvent.click(button);
-    const items = Array.from(memo()?.querySelectorAll("li") ?? []);
+    const dialog = await screen.findByTestId("help-memo");
+    const items = Array.from(dialog.querySelectorAll("li"));
     expect(items.map((item) => item.textContent)).toEqual(
       HELP_LINES.map((line) => locales.settings.user.help[line]),
     );
     expect(items).toHaveLength(3);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(memo()).toBeNull());
   });
 
   it("has the same keys in Russian", () => {

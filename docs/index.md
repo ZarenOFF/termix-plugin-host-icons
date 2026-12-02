@@ -13,10 +13,10 @@ Install Host Icons from the Plugins tab. There is nothing to set up: the host ed
 - The picker is one search box above one scrolling list. The chips under the box narrow it: All (the default), Icons for general icons, Brands for logos such as Ubuntu, Proxmox or Docker, Text and Uploaded. With All and nothing typed, the list starts with the icons already used on your hosts and in your rules, then every group of icons, the brand groups (named Brands: and the group) and your uploaded icons. Typing searches the chosen chip, so k8s finds the Kubernetes logo and the names of uploaded icons in All; the chips keep what you typed. Brand logos are one color, so they follow the icon color.
 - No icon is the first tile of the list. It removes the icon, and it is hidden while you search.
 - Text icons: type 1 to 4 characters, such as DB, and All offers that label first as a Frame (in a rounded frame), a Plate (on a filled plate) or Plain (just the text). Or choose the Text chip: type the Label (1 to 4 characters; a search that fits is filled in for you) and pick one of the three styles below it, shown with their captions. The search box above filters the Text icons in use below; choosing one fills the Label and the style. The icon color applies to the text.
-- Choose how icons show under Settings, Host Icons, Icon position: large and left of the host (the default), small before the name, or small after the name. Each user picks their own.
-- Icon size in the same place makes icons bigger or smaller, from 50% to 150%. The picker shows icons at the size the Hosts list draws them, for your position and size, so you see how a logo reads before you pick it.
-- With large icons, only hosts that have an icon move over. Turn off Indent only hosts with an icon in the same place to give the others an empty space, so all names line up.
-- Folder icon size in the same place makes folder icons in the Hosts list bigger or smaller, from 75% to 200% of their usual size, for example to match large host icons. It works with the Classic Layout; other layouts keep their own folder icons.
+- Choose how icons show under Settings, Host Icons, Icon position: left of the name (the default, drawn by the layout's leading host icon slot) or after the name. After the name draws a compact row badge after the host name, where brand logos and uploaded icons show as the Server icon with their name as tooltip, while Left of the name draws every icon kind in full. Each user picks their own.
+- Icon size in the same place scales leading icons inside the list's icon slot, from 50% to 100%, across Lucide icons, brand logos, text icons, and uploaded icons alike.
+- When icons are left of the name, only hosts that have an icon move over. Turn off Indent only hosts with an icon in the same place to give the others an empty space, so all names line up.
+- At the top of the plugin's settings, clicking Priority order opens a compact dialog explaining the order (the host's own icon, color and badge first, then the folder, user and server defaults, then rules; and a rule's badge is drawn only on a host that ends up with an icon). Close it with Escape or the close button.
 
 Only people who can edit a host can change its icon. People it is shared with see the owner's icon.
 
@@ -35,7 +35,6 @@ The Uploaded chip of the picker holds a library of SVG and PNG icons. The librar
 
 - Choose Upload icon above the grid, pick an SVG or PNG file and give it a name, then choose Add to library. With no color chosen an uploaded icon keeps the colors of its file; the color picker calls that choice Own colors. Choosing a color for a host paints any uploaded icon in that color.
 - Choose Manage, next to Upload icon (shown when you may change some icon), to open the Uploaded icons dialog over the picker. It has Upload on top, a search by name when there are more than 8 icons, and a scrolling list with one row for each icon you may change: the icon, its name, Save and Delete. Rename it and choose Save, or delete it after a confirmation. Done saves every name you changed (one request per icon) and returns to the picker as you left it; Escape and the close button do the same. A name that is empty or longer than 64 characters is marked and keeps the dialog open, and so does a rename the server refuses, with the failed rows still showing what you typed. Deleting an icon takes it away from everyone: hosts that use it show the fallback icon.
-- At the top of the plugin's settings, Priority order has an info icon. Hover it, focus it with the keyboard (Tab) or click or tap it to read the order in short: the host's own icon, color and badge first, then the folder default, your user default and the server default; rules after that, top to bottom, filling in only what is missing unless the rule has Priority; and a rule's badge is drawn only on a host that ends up with an icon. Click it again or press Escape to close.
 - The same dialog opens from the plugin's settings, with Manage uploaded icons, for users who may upload or manage icons.
 - Uploaded icons can also be used in automatic icon rules.
 
@@ -70,9 +69,9 @@ Limits of rules: Termix does not tell Host Icons whether an icon is the host's o
 
 ## If the icon does not show
 
-- Check that Plugin badges is on under Customize sidebar, Row details.
+- When Icon position is After the name, check that Plugin badges is on under Customize sidebar, Row details.
 - A host saved with an icon that this version does not know shows the Server icon until you pick another one.
 
 ## Limits
 
-Termix lets plugins add badges after the host name. Host Icons moves its badge to the left with CSS that follows the Classic Layout's markup; if a Classic Layout update changes that markup, the large icon shows small before the name until Host Icons catches up. Some logos that are mostly lettering (such as Cisco or VMware) are not offered any more because they are unreadable when small; hosts that already use them keep them. Brand logos are single color shapes, not the full color logos, and they are trademarks of their owners; the Brands pack covers common software and hardware, not every brand.
+Layouts control the exact size of leading host icons (for example, Classic Layout draws them large in regular rows and compact in compact rows). Some logos that are mostly lettering (such as Cisco or VMware) are not offered any more because they are unreadable when small; hosts that already use them keep them. Brand logos are single color shapes, not the full color logos, and they are trademarks of their owners; the Brands pack covers common software and hardware, not every brand.

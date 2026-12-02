@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,37 +8,44 @@ import {
   type ReactNode,
 } from "react";
 import {
+  usePluginApi,
   useTranslation,
   type SettingsComponentProps,
 } from "@termix-ssh/plugin-sdk/frontend";
 import { Button, Input } from "@termix-ssh/plugin-sdk/ui";
 import { ColorPicker, IconPicker, IconPreview } from "./IconPicker";
 import {
+  OPEN_MANAGE_ACTION,
+  SET_BADGE_OPEN_ACTION,
+  UNWATCH_BADGE_OPEN_ACTION,
+  ViewFrameSync,
+  WATCH_BADGE_OPEN_ACTION,
+  invokePrivate,
+  isViewFrame,
+} from "./frame-bridge";
+import {
   BADGE_COLOR_KEY,
   BADGE_KEY,
   COLOR_KEY,
   ICON_KEY,
   findIcon,
+  parseBadge,
 } from "./icons";
-import { useLibrary } from "./library";
+import { refreshLibrary, useLibrary } from "./library";
 import { BadgeDisclosure, BadgeEditor, useBadgeSummary } from "./layers";
-import { ManageDialog, useCanManageLibrary } from "./uploaded";
 import {
   DEFAULT_SIZE,
-  FOLDER_SIZE_KEY,
-  MAX_FOLDER_SIZE,
   MAX_SIZE,
-  MIN_FOLDER_SIZE,
   MIN_SIZE,
   SIZE_KEY,
   normalizePercent,
 } from "./preferences";
+import { ManageDialog, useCanManageLibrary } from "./uploaded";
 
 /** Component ids, as manifest.json names them on the custom fields. */
 export const ICON_FIELD_COMPONENT = "icon-picker";
 export const COLOR_FIELD_COMPONENT = "icon-color";
 export const SIZE_FIELD_COMPONENT = "icon-size";
-export const FOLDER_SIZE_FIELD_COMPONENT = "folder-icon-size";
 export const BADGE_FIELD_COMPONENT = "icon-badge";
 export const BADGE_COLOR_FIELD_COMPONENT = "icon-badge-color";
 export const LIBRARY_FIELD_COMPONENT = "icon-library";
@@ -89,6 +97,7 @@ export function IconField({
       label={t("settings.host.icon.label")}
       description={t("settings.host.icon.description")}
     >
+      <ViewFrameSync />
       <div className="flex flex-col gap-3 min-w-0">
         <IconPicker
           value={icon}
@@ -146,14 +155,39 @@ function ColorKeyField(
   }: SettingsComponentProps) {
     const { t } = useTranslation();
     useLibrary();
+    const watcherId = useId();
     // The icon of the same scope: this host, or the default being edited.
     const icon = forIcon ? findIcon(text(values[ICON_KEY])) : undefined;
-    const open = useBadgeOpen();
+    const localOpen = useBadgeOpen();
+    const hasBadge = parseBadge(text(values[BADGE_KEY])) !== null;
+    const [remoteOpen, setRemoteOpen] = useState(hasBadge);
+    const syncedRemote = useRef(false);
+    useEffect(() => {
+      if (forIcon || !isViewFrame()) return;
+      void invokePrivate(
+        WATCH_BADGE_OPEN_ACTION,
+        watcherId,
+        (next: boolean) => {
+          syncedRemote.current = true;
+          setRemoteOpen(next);
+        },
+      );
+      return () => {
+        void invokePrivate(UNWATCH_BADGE_OPEN_ACTION, watcherId);
+      };
+    }, [watcherId]);
+    useEffect(() => {
+      if (!forIcon && isViewFrame() && hasBadge && !syncedRemote.current) {
+        setRemoteOpen(true);
+      }
+    }, [hasBadge]);
+    const open = isViewFrame() ? remoteOpen : localOpen;
     const row = (
       <FieldRow
         label={t(`settings.host.${textKey}.label`)}
         description={t(`settings.host.${textKey}.description`)}
       >
+        {forIcon && <ViewFrameSync />}
         <ColorPicker
           compact
           value={text(values[key])}
@@ -198,12 +232,24 @@ export function BadgeField({
   const { t } = useTranslation();
   const badge = text(values[BADGE_KEY]);
   const summary = useBadgeSummary(badge);
-  const [open, setOpen] = useState(() => badge !== "");
+  const hasBadge = parseBadge(badge) !== null;
+  const [open, setOpen] = useState(hasBadge);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (hasBadge && !touched.current) setOpen(true);
+  }, [hasBadge]);
   // Before paint, so a field that starts open does not animate from closed.
   useLayoutEffect(() => {
     setBadgeOpen(open);
+    if (isViewFrame()) void invokePrivate(SET_BADGE_OPEN_ACTION, open);
   }, [open]);
-  useLayoutEffect(() => () => setBadgeOpen(false), []);
+  useLayoutEffect(
+    () => () => {
+      setBadgeOpen(false);
+      if (isViewFrame()) void invokePrivate(SET_BADGE_OPEN_ACTION, null);
+    },
+    [],
+  );
   return (
     // No line under Badge: Badge color below it is hidden while it is closed,
     // and a line would then end the section.
@@ -216,7 +262,10 @@ export function BadgeField({
         <BadgeDisclosure
           summary={summary}
           open={open}
-          onToggle={() => setOpen((value) => !value)}
+          onToggle={() => {
+            touched.current = true;
+            setOpen((value) => !value);
+          }}
         >
           <BadgeEditor
             value={badge}
@@ -229,107 +278,61 @@ export function BadgeField({
   );
 }
 
-interface PercentFieldProps extends SettingsComponentProps {
-  settingKey: string;
-  /** Under settings.user: its label, description and unit. */
-  textKey: string;
-  min: number;
-  max: number;
-}
-
-/**
- * Core's number field is full width with no unit, so the size settings draw
- * their own: a narrow box with a % after it. Typing is free; leaving the box
- * puts the value back inside min-max, which is also how it is read.
- */
-function PercentField({
+/** Icon size: host icons inside Termix's leading icon slot, 50-100%. */
+export function SizeField({
   values,
   setValue,
   running,
-  settingKey,
-  textKey,
-  min,
-  max,
-}: PercentFieldProps) {
+}: SettingsComponentProps) {
   const { t } = useTranslation();
-  const stored = values[settingKey];
-  const size = normalizePercent(stored, min, max);
+  const stored = values[SIZE_KEY];
+  const size = normalizePercent(stored, MIN_SIZE, MAX_SIZE);
   const [draft, setDraft] = useState(String(size));
-  // While the box has focus the draft is the user's: what they typed so far
-  // may be out of bounds ("8" on the way to "80") and must not be replaced.
   const editing = useRef(false);
   useEffect(() => {
     if (!editing.current) setDraft(String(size));
   }, [size]);
   return (
     <FieldRow
-      label={t(`settings.user.${textKey}.label`)}
-      description={t(`settings.user.${textKey}.description`)}
+      label={t("settings.user.size.label")}
+      description={t("settings.user.size.description")}
     >
       <div className="flex items-center gap-1.5">
         <Input
           type="number"
           inputMode="numeric"
-          min={min}
-          max={max}
+          min={MIN_SIZE}
+          max={MAX_SIZE}
           step={5}
           value={draft}
           disabled={!running}
-          aria-label={t(`settings.user.${textKey}.label`)}
+          aria-label={t("settings.user.size.label")}
           onFocus={() => {
             editing.current = true;
           }}
           onChange={(event) => {
             setDraft(event.target.value);
             if (/^\d+$/.test(event.target.value))
-              setValue(settingKey, Number(event.target.value));
+              setValue(SIZE_KEY, Number(event.target.value));
           }}
           onBlur={() => {
             editing.current = false;
             const next = /^\d+$/.test(draft)
-              ? normalizePercent(draft, min, max)
+              ? normalizePercent(draft, MIN_SIZE, MAX_SIZE)
               : size;
             setDraft(String(next));
-            // Leave an unset or unchanged value alone, so passing through the
-            // box doesn't change the form.
             const unchanged =
               next === stored ||
               (stored === undefined && next === DEFAULT_SIZE);
-            if (!unchanged) setValue(settingKey, next);
+            if (!unchanged) setValue(SIZE_KEY, next);
           }}
           className="h-8 w-20 text-xs"
         />
         <span className="text-xs text-muted-foreground">
-          {t(`settings.user.${textKey}.unit`)}
+          {t("settings.user.size.unit")}
         </span>
       </div>
     </FieldRow>
-  );
-}
-
-/** Icon size: host icons in the list, 50-150%. */
-export function SizeField(props: SettingsComponentProps) {
-  return (
-    <PercentField
-      {...props}
-      settingKey={SIZE_KEY}
-      textKey="size"
-      min={MIN_SIZE}
-      max={MAX_SIZE}
-    />
-  );
-}
-
-/** Folder icon size: the layout's folder icons, 75-200% of their own size. */
-export function FolderSizeField(props: SettingsComponentProps) {
-  return (
-    <PercentField
-      {...props}
-      settingKey={FOLDER_SIZE_KEY}
-      textKey="folderSize"
-      min={MIN_FOLDER_SIZE}
-      max={MAX_FOLDER_SIZE}
-    />
   );
 }
 
@@ -339,19 +342,30 @@ export function FolderSizeField(props: SettingsComponentProps) {
  */
 export function LibraryField() {
   const { t } = useTranslation();
+  const api = usePluginApi();
   const allowed = useCanManageLibrary();
   const [open, setOpen] = useState(false);
   if (!allowed) return null;
+  const openManage = () => {
+    if (isViewFrame()) {
+      void invokePrivate(OPEN_MANAGE_ACTION, () => {
+        void refreshLibrary(api);
+      });
+      return;
+    }
+    setOpen(true);
+  };
   return (
     <FieldRow
       label={t("settings.user.library.label")}
       description={t("settings.user.library.description")}
     >
+      <ViewFrameSync />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => setOpen(true)}
+        onClick={openManage}
         className="h-8 px-3 text-xs"
       >
         {t("custom.manageSettings")}

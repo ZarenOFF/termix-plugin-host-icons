@@ -77,6 +77,7 @@ async function serve(actor: string, permissions: string[]) {
     db: db.database,
     router: () => (router = express.Router()),
     permissions,
+    sandbox: true,
   });
   await activate(mock.ctx);
   activations++;

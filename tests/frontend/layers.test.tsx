@@ -7,8 +7,8 @@ import {
   type RenderedPluginApp,
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
 import * as plugin from "../../src/frontend/index";
+import { TestLegacyHostBadge, pluginWithRowBadge } from "./helpers/row-badge";
 import {
   badgeTextId,
   parseBadge,
@@ -41,19 +41,15 @@ function makeHost(settings: Record<string, unknown>) {
 }
 
 function HostRowBadges({ host }: { host: ReturnType<typeof makeHost> }) {
-  const badges = hostBadgesFor(useHostBadges(), host as never);
   return (
     <div data-testid="row">
-      {badges.map((badge) => {
-        const Badge = badge.component;
-        return <Badge key={badge.id} host={host as never} />;
-      })}
+      <TestLegacyHostBadge host={host as never} />
     </div>
   );
 }
 
 async function renderRow(settings: Record<string, unknown>) {
-  rendered = await renderWithApp(plugin, { manifest, locales });
+  rendered = await renderWithApp(pluginWithRowBadge, { manifest, locales });
   render(<HostRowBadges host={makeHost(settings)} />);
   return screen.getByTestId("host-icon-badge");
 }
@@ -279,20 +275,16 @@ describe("layered icon in the host list", () => {
 });
 
 describe("layers in the stylesheet", () => {
-  it("sizes the wrapper like an icon in all three positions", () => {
+  it("sizes the wrapper like an icon inside actual-size containers", () => {
     const wrapper = String.raw`> :is\(svg, \[data-custom-icon\], \[data-host-icon-layers\]\)`;
-    for (const position of ["small", "after", "large"]) {
-      expect(css).toMatch(
-        new RegExp(
-          String.raw`\[data-host-icon-position="${position}"\]\s*${wrapper}`,
-        ),
-      );
-    }
+    expect(css).toMatch(
+      new RegExp(String.raw`\[data-host-icons-actual\]\s*${wrapper}`),
+    );
   });
 
   it("never sizes the svgs inside a wrapper as icons", () => {
-    // Only a direct child is sized: no descendant combinator after a position.
-    expect(css).not.toMatch(/\[data-host-icon-position[^\]]*\]\s+:is\(svg/);
+    // Only a direct child is sized: no descendant combinator after data-host-icons-actual.
+    expect(css).not.toMatch(/\[data-host-icons-actual\]\s+:is\(svg/);
   });
 
   it("cuts a round hole in the layer under the badge with a mask", () => {

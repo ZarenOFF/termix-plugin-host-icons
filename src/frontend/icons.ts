@@ -364,7 +364,7 @@ export const HOST_ICONS: readonly LucideIconDef[] = [
   { id: "fan", lucide: "Fan", group: "devices", keywords: ["cooling"] },
   {
     id: "shield-alert",
-    lucide: "ShieldAlert",
+    lucide: "ShieldExclamationPoint",
     group: "security",
     keywords: ["ids", "alert"],
   },
@@ -432,7 +432,7 @@ export const HOST_ICONS: readonly LucideIconDef[] = [
   },
   {
     id: "music",
-    lucide: "Music",
+    lucide: "EighthNotes",
     group: "other",
     keywords: ["media", "audio"],
   },

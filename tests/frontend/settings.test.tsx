@@ -15,6 +15,7 @@ import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 import * as plugin from "../../src/frontend/index";
 import { useState } from "react";
 import { IconPicker } from "../../src/frontend/IconPicker";
+import { BadgeField } from "../../src/frontend/settings";
 import {
   BRAND_GROUPS,
   BRAND_ICONS,
@@ -407,6 +408,40 @@ describe("host editor layout", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(panel.getAttribute("data-open")).toBe("true");
   });
+
+  it("opens the badge section when a stored badge arrives after mount", async () => {
+    let setBadge: (next: string) => void = () => {};
+    function Harness() {
+      const [badge, set] = useState("");
+      setBadge = set;
+      return (
+        <BadgeField
+          pluginId={manifest.id}
+          values={{ badge }}
+          setValue={vi.fn()}
+          running={true}
+        />
+      );
+    }
+    rendered = await renderWithApp(
+      {
+        activate: (app) => {
+          app.registerSettingsComponent("badge-harness", Harness);
+        },
+      },
+      { manifest, locales },
+    );
+    rendered.renderSettingsComponent("badge-harness", {});
+    expect(screen.getByTestId("badge-panel").getAttribute("data-open")).toBe(
+      "false",
+    );
+    act(() => setBadge("text:P1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("badge-panel").getAttribute("data-open")).toBe(
+        "true",
+      ),
+    );
+  });
 });
 
 describe("badge color follows the Badge disclosure", () => {
@@ -556,11 +591,11 @@ describe("color field without a known icon", () => {
 
 describe("icon size field", () => {
   it("shows the size with a percent sign", async () => {
-    await renderField("icon-size", { size: 120 });
+    await renderField("icon-size", { size: 80 });
     const input = screen.getByRole("spinbutton", {
       name: locales.settings.user.size.label,
     }) as HTMLInputElement;
-    expect(input.value).toBe("120");
+    expect(input.value).toBe("80");
     expect(screen.getByText("%")).toBeTruthy();
   });
 
@@ -574,28 +609,16 @@ describe("icon size field", () => {
   it("saves whole numbers as they are typed", async () => {
     const { setValue } = await renderField("icon-size", { size: 100 });
     const input = screen.getByRole("spinbutton");
-    fireEvent.change(input, { target: { value: "130" } });
-    expect(setValue).toHaveBeenCalledWith("size", 130);
+    fireEvent.change(input, { target: { value: "85" } });
+    expect(setValue).toHaveBeenCalledWith("size", 85);
     fireEvent.change(input, { target: { value: "" } });
     expect(setValue).toHaveBeenCalledTimes(1);
   });
 
-  it("puts an out of range value back inside the bounds on blur", async () => {
+  it("clamps out of range values to 50-100 on blur", async () => {
     const { setValue } = await renderField("icon-size", { size: 400 });
     fireEvent.blur(screen.getByRole("spinbutton"));
-    expect(setValue).toHaveBeenCalledWith("size", 150);
-  });
-
-  it("keeps what is typed while the box has focus", async () => {
-    const { setValue } = await renderField("icon-size", { size: 100 });
-    const input = screen.getByRole("spinbutton") as HTMLInputElement;
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "8" } });
-    fireEvent.change(input, { target: { value: "80" } });
-    expect(input.value).toBe("80");
-    expect(setValue).toHaveBeenLastCalledWith("size", 80);
-    fireEvent.blur(input);
-    expect(input.value).toBe("80");
+    expect(setValue).toHaveBeenCalledWith("size", 100);
   });
 
   it("changes nothing when the box is only passed through", async () => {
@@ -604,24 +627,6 @@ describe("icon size field", () => {
     fireEvent.focus(input);
     fireEvent.blur(input);
     expect(setValue).not.toHaveBeenCalled();
-  });
-});
-
-describe("folder icon size field", () => {
-  it("shows the folder size with its own label", async () => {
-    await renderField("folder-icon-size", { folderSize: 200 });
-    const input = screen.getByRole("spinbutton", {
-      name: locales.settings.user.folderSize.label,
-    }) as HTMLInputElement;
-    expect(input.value).toBe("200");
-  });
-
-  it("saves under its own key and allows up to 200", async () => {
-    const { setValue } = await renderField("folder-icon-size", {
-      folderSize: 400,
-    });
-    fireEvent.blur(screen.getByRole("spinbutton"));
-    expect(setValue).toHaveBeenCalledWith("folderSize", 200);
   });
 });
 

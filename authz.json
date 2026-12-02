@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Termix-SSH/Termix/main/scripts/authz/authz.schema.json",
+  "seed": [
+    {
+      "as": "owner",
+      "method": "POST",
+      "path": "/plugin-api/host-icons/icons",
+      "body": {
+        "name": "authz-own-icon",
+        "kind": "svg",
+        "data": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M2 2h20v20H2z\"/></svg>"
+      },
+      "capture": {
+        "host-icons.icon": "icon.id"
+      }
+    }
+  ],
+  "routes": {
+    "GET /plugin-api/host-icons/icons": {
+      "access": "user",
+      "note": "Shared icon library readable by every signed-in user"
+    },
+    "POST /plugin-api/host-icons/icons": {
+      "access": "user",
+      "permission": "host-icons.upload",
+      "body": {
+        "name": "authz-upload",
+        "kind": "svg",
+        "data": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M2 2h20v20H2z\"/></svg>"
+      }
+    },
+    "PATCH /plugin-api/host-icons/icons/:id": {
+      "access": "user",
+      "permission": "host-icons.upload",
+      "resource": {
+        "kind": "own",
+        "fixture": "host-icons.icon",
+        "admin": true
+      },
+      "params": {
+        "id": "host-icons.icon"
+      },
+      "body": {
+        "name": "authz-renamed"
+      }
+    },
+    "DELETE /plugin-api/host-icons/icons/:id": {
+      "access": "user",
+      "permission": "host-icons.upload",
+      "resource": {
+        "kind": "own",
+        "fixture": "host-icons.icon",
+        "admin": true
+      },
+      "params": {
+        "id": "host-icons.icon"
+      },
+      "destructive": true
+    }
+  }
+}

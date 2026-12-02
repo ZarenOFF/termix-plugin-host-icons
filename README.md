@@ -11,16 +11,16 @@ A [Termix](https://github.com/Termix-SSH/Termix) plugin that gives each host in 
 - An **Icon** and an **Icon color** field in the host editor, with a searchable picker of two packs: about 80 general icons (servers, storage, network gear, devices, security, development) and about 150 monochrome brand logos (Linux distributions, Proxmox, Docker, Kubernetes, databases, routers, NAS and more)
 - **Text icons:** a label of up to 4 characters, such as DB or K8S, as a frame, a plate or plain text
 - **Your own icons:** upload SVG or PNG files to a library shared with everyone, with permissions to upload and to manage (a chosen icon color paints them). The whole library syncs to a linked desktop: your own icons both ways, other people's as read only copies
-- A large icon left of each host in the Hosts list, like in MobaXterm, or a small one before or after the name (**Icon position** in your settings)
+- Show icons **Left of the name** in the Hosts list (using Termix's leading host icon slot) or **After the name** (**Icon position** in your settings)
 - Defaults for a whole folder, for a user or for the whole server: hosts follow the default until they pick their own icon
 - **Change icon** in the host's right-click menu and in the command palette for a quick change
 - **Automatic icons:** rules that give hosts an icon, a color or a corner badge by tag, by name or by a regular expression on the name, in a table you reorder by dragging
 - **Corner badge:** a 1 or 2 character label or a dot on the corner of the icon, with its own color, also available as a default
-- **Icon size** from 50% to 150%, and a separate size for folder icons
+- **Icon size** from 50% to 100% for leading host icons
 - English and Russian
 
 <p align="center">
-  <img src="docs/img/change-icon.png" alt="The Change icon dialog with the Icons and Brands switch and the icon color" width="489">
+  <img src="docs/img/change-icon.png" alt="The Change icon dialog with the icon picker and icon color" width="489">
 </p>
 
 <p align="center">
@@ -43,13 +43,12 @@ To install a build by hand, see [Development](#development).
 
 ## Limitations
 
-- **Plugins can only add badges to a host row, and the Classic Layout draws them after the host name.** Host Icons moves its own badge with CSS: before the name for the small icon, and for the large one it also gives the row's text a left margin. The rule only matches rows that hold this plugin's icon. It relies on the Classic Layout's markup, not on an API, so if a Classic Layout update changes that markup the large icon falls back to the small one before the name until Host Icons is updated.
-- With the large icon, only hosts that have an icon move over by default. Turn off **Indent only hosts with an icon** to give the others an empty space so all names line up.
+- When icons are left of the name, only hosts that have an icon move over by default. Turn off **Indent only hosts with an icon** to give the others an empty space so all names line up.
 - An empty icon means "no icon", so a host can't opt out of an automatic icon except by picking an icon of its own, and nothing can opt out of a rule with **Priority** on.
-- The icon hides when **Plugin badges** is turned off under **Customize sidebar**, **Row details**.
+- When **Icon position** is **After the name**, the icon is drawn as a row badge — so turning off **Plugin badges** under **Customize sidebar**, **Row details** hides it, and brand logos or uploaded icons show as the Server icon (with their name in the tooltip) because row badges only support Lucide icons and text.
 - The general icons come from [Lucide](https://lucide.dev), the icon set Termix already ships. The brand logos are bundled with the plugin and drawn in one color, so they follow the icon color, not the brand's own colors. A brand that is not in the pack has no logo; use a general icon instead.
 - Uploaded icons are shared by everyone on the server. SVG files are cleaned on upload (scripts, styles, images and external links are removed). Limits: 100 KB for an SVG, 256 KB and 512 by 512 pixels for a PNG, 500 icons and 10 MB in all.
-- Logos that are mostly lettering (Cisco, VMware, macOS, iOS, Netgear, ASUS, Synology, QNAP, .NET, Plex) are no longer offered. Hosts that already use them keep them.
+- Logos that are mostly lettering (Cisco, VMware, macOS, iOS, Netgear, ASUS, Synology, QNAP, .NET, Plex, NetBSD and JFrog) are no longer offered. Hosts that already use them keep them.
 - People a host is shared with see the owner's icon. Only people who can edit the host can change it.
 
 ## Privacy
@@ -69,7 +68,7 @@ npm run build
 npm run pack        # writes host-icons-<version>.tmxplug
 ```
 
-To try it on a Termix server (26.10.6 or newer) you are an admin on, turn on **Plugin developer mode** under **Settings**, **General**, make an API key under **Settings**, **API keys**, then run:
+To try it on a Termix server (26.12.0 or newer) you are an admin on, turn on **Plugin developer mode** under **Settings**, **General**, make an API key under **Settings**, **API keys**, then run:
 
 ```bash
 npx termix-plugin dev --server http://localhost:30001 --key tmx_your_key

@@ -29,6 +29,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@termix-ssh/plugin-sdk/ui";
+import { ViewFrameSync } from "./frame-bridge";
 import { RuleLook } from "./rule-look";
 import { useLibrary } from "./library";
 import {
@@ -490,6 +491,7 @@ export function RulesField({
       label={t("settings.user.rules.label")}
       description={t("settings.user.rules.description")}
     >
+      <ViewFrameSync />
       <TooltipProvider>
         <div className="flex flex-col gap-2 min-w-0">
           {rules.length === 0 ? (

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+### Changed
+
+- Migrated to Plugin API 2 (needs Termix 26.12.0 or newer), running the backend in its own process and plugin views in sandboxed frames
+- Leading host icons now use Termix 26.12's native host icon slot (`registerHostIcon`) with unified SVG rendering across Lucide icons, brand logos, text icons, uploaded SVG/PNG icons, corner badges, and empty-slot alignment
+- Simplified Icon position to **Left of the name** (default) and **After the name** (previously saved Large/Small settings map to Left of the name)
+- Icon size now scales all leading host icons uniformly from 50% to 100% inside the layout's icon slot
+- Priority order help in plugin settings now opens in a compact overlay dialog on click instead of expanding the settings frame on hover
+
+### Removed
+
+- Removed Folder icon size setting, as sandboxed Plugin API 2 frames cannot style folder rows with custom CSS
+
 ## 0.6.0
 
 ### Added

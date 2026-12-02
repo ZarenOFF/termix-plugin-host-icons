@@ -42,6 +42,7 @@ beforeEach(async () => {
     db: db.database,
     router: () => (router = express.Router()),
     permissions: ["host-icons.upload"],
+    sandbox: true,
   });
   await activate(mock.ctx);
   const app = express();

@@ -48,8 +48,10 @@ owners.
 Lucide icons
 ------------
 
-The Icons pack is drawn with Lucide (ISC license, https://lucide.dev) from the
-copy Termix already ships. Nothing from Lucide is bundled in this plugin.
+In the picker, the Icons pack is drawn with Lucide from Termix. For leading
+host icons, SVG geometry for the Icons pack is copied at build time by
+scripts/generate-lucide.mjs from lucide-react 1.81.0 (https://lucide.dev,
+ISC license, https://lucide.dev/license).
 
 SVG parser (custom icon uploads)
 --------------------------------

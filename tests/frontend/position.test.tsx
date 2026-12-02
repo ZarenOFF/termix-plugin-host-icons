@@ -1,23 +1,20 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import {
   renderWithApp,
   type RenderedPluginApp,
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
 import * as plugin from "../../src/frontend/index";
+import { EMPTY_SLOT_IMAGE } from "../../src/frontend/host-icon-data";
 import {
-  DEFAULT_POSITION,
   BASE_PROPERTY,
-  FOLDER_ATTRIBUTE,
-  FOLDER_SCALE_PROPERTY,
+  DEFAULT_POSITION,
   SCALE_PROPERTY,
   createPreferences,
   normalizePosition,
-  normalizeFolderSize,
   normalizeSize,
 } from "../../src/frontend/preferences";
 import manifestJson from "../../manifest.json";
@@ -30,10 +27,7 @@ vi.mock("@termix-ssh/plugin-sdk/frontend", async (importOriginal) => ({
 }));
 
 const manifest = manifestJson as unknown as PluginManifest;
-// Vitest runs from the project root.
 const css = readFileSync(resolve("src/frontend/host-icons.css"), "utf8");
-// jsdom keeps calc() as written: the large icon's room, at the user's scale.
-const ROOM = "calc(2.25rem * var(--host-icons-scale, 1))";
 const scale = () =>
   document.documentElement.style.getPropertyValue(SCALE_PROPERTY);
 
@@ -63,76 +57,50 @@ beforeEach(() => {
 afterEach(async () => {
   await rendered?.deactivate();
   rendered = null;
-  document.head.querySelectorAll("style").forEach((style) => style.remove());
 });
 
-// The Classic Layout host row, trimmed to the parts the CSS relies on.
-function ClassicRow({ host }: { host: TestHost }) {
-  const badges = hostBadgesFor(useHostBadges(), host as never);
-  return (
-    <div className="group relative flex items-stretch">
-      <div className="host-status-stripe" />
-      <div
-        className="flex flex-col flex-1 min-w-0"
-        data-testid={`column-${host.id}`}
-      >
-        <div data-drag-label className="flex items-center gap-1.5">
-          <span>{host.name}</span>
-          {badges.map((badge) => {
-            const Badge = badge.component;
-            return <Badge key={badge.id} host={host as never} />;
-          })}
-        </div>
-        <div>{String(host.ip)}</div>
-      </div>
-    </div>
-  );
-}
-
-async function renderRows(
+async function mountWithSettings(
   position?: string,
   hosts = [withIcon, plain],
   extra: Record<string, unknown> = {},
 ) {
   userSettings.values = { ...(position ? { position } : {}), ...extra };
-  rendered = await renderWithApp(plugin, { manifest, locales, hosts });
+  rendered = await renderWithApp(plugin, {
+    manifest,
+    locales,
+    hosts,
+  });
   rendered.renderSlot("shell.overlay");
-  const style = document.createElement("style");
-  style.textContent = css;
-  document.head.appendChild(style);
-  render(
-    <>
-      {hosts.map((host) => (
-        <ClassicRow key={host.id} host={host} />
-      ))}
-    </>,
-  );
   await act(async () => {});
-  return {
-    badge: screen.queryByTestId("host-icon-badge"),
-    slot: screen.queryByTestId("host-icon-slot"),
-    column: (host: TestHost) => screen.getByTestId(`column-${host.id}`),
-  };
+  return rendered;
 }
 
 describe("icon position setting", () => {
-  it("is a user select with large as the default", () => {
+  it("is a user select with leading as the default", () => {
     const field = manifest.contributes?.settings?.user?.find(
       (entry) => entry.key === "position",
     );
     expect(field?.type).toBe("select");
     expect(field?.default).toBe(DEFAULT_POSITION);
     expect(field?.options?.map((option) => option.value)).toEqual([
-      "large",
-      "small",
+      "leading",
       "after",
     ]);
   });
 
-  it("treats an unknown value as the default", () => {
-    expect(normalizePosition("small")).toBe("small");
-    expect(normalizePosition("middle")).toBe("large");
-    expect(normalizePosition(undefined)).toBe("large");
+  it("maps legacy large/small and unknown values to leading", () => {
+    expect(normalizePosition("leading")).toBe("leading");
+    expect(normalizePosition("large")).toBe("leading");
+    expect(normalizePosition("small")).toBe("leading");
+    expect(normalizePosition("after")).toBe("after");
+    expect(normalizePosition("middle")).toBe("leading");
+    expect(normalizePosition(undefined)).toBe("leading");
+  });
+
+  it("does not declare removed folderSize setting", () => {
+    const keys =
+      manifest.contributes?.settings?.user?.map((entry) => entry.key) ?? [];
+    expect(keys).not.toContain("folderSize");
   });
 
   it("tells subscribers only about real changes", () => {
@@ -141,7 +109,8 @@ describe("icon position setting", () => {
     preferences.subscribe(listener);
     const rules: never[] = [];
     preferences.set({
-      position: "large",
+      position: "leading",
+      size: 100,
       anyIcon: false,
       skipEmptySlot: true,
       rules,
@@ -149,12 +118,14 @@ describe("icon position setting", () => {
     expect(listener).not.toHaveBeenCalled();
     preferences.set({
       position: "after",
+      size: 100,
       anyIcon: false,
       skipEmptySlot: true,
       rules,
     });
     preferences.set({
       position: "after",
+      size: 80,
       anyIcon: true,
       skipEmptySlot: true,
       rules,
@@ -162,48 +133,17 @@ describe("icon position setting", () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(preferences.get()).toEqual({
       position: "after",
+      size: 80,
       anyIcon: true,
       skipEmptySlot: true,
       rules,
     });
   });
-});
-
-describe("icon size setting", () => {
-  it("is a user field drawn by our own component, 100 by default", () => {
-    const field = manifest.contributes?.settings?.user?.find(
-      (entry) => entry.key === "size",
-    );
-    expect(field).toMatchObject({
-      type: "custom",
-      component: "icon-size",
-      default: 100,
-    });
-  });
-
-  it("keeps a stored value inside the bounds", () => {
-    expect(normalizeSize(125)).toBe(125);
-    expect(normalizeSize("80")).toBe(80);
-    expect(normalizeSize(10)).toBe(50);
-    expect(normalizeSize(400)).toBe(150);
-    expect(normalizeSize(undefined)).toBe(100);
-    expect(normalizeSize("big")).toBe(100);
-    expect(normalizeSize("")).toBe(100);
-  });
-
-  it("scales every icon size through one root variable", async () => {
-    await renderRows(undefined, undefined, { size: 125 });
-    expect(scale()).toBe("1.25");
-    expect(css).toContain(
-      "height: calc(1.375rem * var(--host-icons-scale, 1))",
-    );
-    expect(css).toContain("width: calc(0.875rem * var(--host-icons-scale, 1))");
-  });
 
   it("tells the picker the list's icon size for the position", async () => {
     const base = () =>
       document.documentElement.style.getPropertyValue(BASE_PROPERTY);
-    await renderRows("small");
+    await mountWithSettings("after");
     expect(base()).toBe("0.875rem");
     await act(async () => {
       await rendered!.deactivate();
@@ -214,10 +154,34 @@ describe("icon size setting", () => {
       "var(--host-icons-base, 1.375rem) * var(--host-icons-scale, 1)",
     );
   });
+});
 
-  it("drops the variable when the plugin is disabled", async () => {
-    await renderRows(undefined, undefined, { size: 80 });
-    expect(scale()).toBe("0.8");
+describe("icon size setting", () => {
+  it("is a user custom field clamped to 50-100%, 100 by default", () => {
+    const field = manifest.contributes?.settings?.user?.find(
+      (entry) => entry.key === "size",
+    );
+    expect(field).toMatchObject({
+      type: "custom",
+      component: "icon-size",
+      default: 100,
+    });
+    expect(normalizeSize(80)).toBe(80);
+    expect(normalizeSize("75")).toBe(75);
+    expect(normalizeSize(10)).toBe(50);
+    expect(normalizeSize(150)).toBe(100);
+    expect(normalizeSize(undefined)).toBe(100);
+    expect(normalizeSize("")).toBe(100);
+  });
+
+  it("sets --host-icons-scale and scales leading icon SVG viewBox", async () => {
+    const app = await mountWithSettings(undefined, [withIcon], { size: 75 });
+    expect(scale()).toBe("0.75");
+    const iconEl = app.renderHostItems("icon", withIcon);
+    const src = iconEl.querySelector("img")?.getAttribute("src") ?? "";
+    const svg = atob(src.slice("data:image/svg+xml;base64,".length));
+    expect(svg).toContain('viewBox="-4 -4 32 32"');
+
     await act(async () => {
       await rendered!.deactivate();
     });
@@ -226,136 +190,47 @@ describe("icon size setting", () => {
   });
 });
 
-describe("badge placement", () => {
-  it("is large by default and makes room in the row's text column", async () => {
-    const { badge, column } = await renderRows();
-    expect(badge!.dataset.hostIconPosition).toBe("large");
-    expect(getComputedStyle(badge!).position).toBe("absolute");
-    expect(getComputedStyle(column(withIcon)).paddingLeft).toBe(ROOM);
+describe("host icon placement (registerHostIcon vs registerHostBadge)", () => {
+  it("renders leading icon via registerHostIcon by default and keeps badge empty", async () => {
+    const app = await mountWithSettings();
+    const iconEl = app.renderHostItems("icon", withIcon);
+    expect(iconEl.querySelector("img")?.getAttribute("src")).toMatch(
+      /^data:image\/svg\+xml;base64,/,
+    );
+
+    const badgeEl = app.renderHostItems("badge", withIcon);
+    expect(badgeEl.querySelector("[data-data-view]")).toBeNull();
   });
 
-  it("lines up hosts without an icon once the user asks for it", async () => {
-    const { slot, column } = await renderRows(undefined, undefined, {
+  it("indents only hosts with an icon by default (skipEmptySlot = true)", async () => {
+    const app = await mountWithSettings();
+    const plainIcon = app.renderHostItems("icon", plain);
+    expect(plainIcon.querySelector("[data-data-icon]")).toBeNull();
+  });
+
+  it("emits a transparent slot for hosts without an icon when skipEmptySlot is off", async () => {
+    const app = await mountWithSettings(undefined, [withIcon, plain], {
       skipEmptySlot: false,
     });
-    expect(slot).not.toBeNull();
-    expect(getComputedStyle(column(plain)).paddingLeft).toBe(ROOM);
-  });
-
-  it("indents only hosts with an icon by default", async () => {
-    const { badge, slot, column } = await renderRows();
-    expect(badge!.dataset.hostIconPosition).toBe("large");
-    expect(slot).toBeNull();
-    expect(getComputedStyle(column(withIcon)).paddingLeft).toBe(ROOM);
-    expect(getComputedStyle(column(plain)).paddingLeft).not.toBe("36px");
+    const plainIcon = app.renderHostItems("icon", plain);
+    const img = plainIcon.querySelector("img");
+    expect(img?.getAttribute("src")).toBe(EMPTY_SLOT_IMAGE);
   });
 
   it("leaves rows alone while no host has an icon", async () => {
-    const { badge, slot, column } = await renderRows(undefined, [plain]);
-    expect(badge).toBeNull();
-    expect(slot).toBeNull();
-    expect(getComputedStyle(column(plain)).paddingLeft).not.toBe("36px");
-  });
-
-  it("puts a small icon before the name without touching the row", async () => {
-    const { badge, slot, column } = await renderRows("small");
-    expect(badge!.dataset.hostIconPosition).toBe("small");
-    expect(getComputedStyle(badge!).order).toBe("-1");
-    expect(getComputedStyle(badge!).position).not.toBe("absolute");
-    expect(slot).toBeNull();
-    expect(getComputedStyle(column(withIcon)).paddingLeft).not.toBe("36px");
-  });
-
-  it("leaves the icon after the name", async () => {
-    const { badge, slot, column } = await renderRows("after");
-    expect(badge!.dataset.hostIconPosition).toBe("after");
-    expect(getComputedStyle(badge!).order).not.toBe("-1");
-    expect(slot).toBeNull();
-    expect(getComputedStyle(column(withIcon)).paddingLeft).not.toBe("36px");
-  });
-
-  it("only restyles rows that hold the icon or its slot", async () => {
-    await renderRows();
-    const other = document.createElement("div");
-    other.innerHTML = `<div data-drag-label><span>no icon</span></div>`;
-    document.body.appendChild(other);
-    expect(getComputedStyle(other).paddingLeft).not.toBe("36px");
-    other.remove();
-  });
-});
-
-// The Classic Layout folder row, trimmed to the parts the CSS relies on.
-function ClassicFolder() {
-  return (
-    <div
-      role="button"
-      aria-expanded={false}
-      className="group/folder flex items-center gap-2"
-    >
-      <svg data-testid="chevron" />
-      <svg data-testid="folder-icon" />
-      <span>Home</span>
-    </div>
-  );
-}
-
-describe("folder icons", () => {
-  const marked = () => document.documentElement.hasAttribute(FOLDER_ATTRIBUTE);
-  const folderScale = () =>
-    document.documentElement.style.getPropertyValue(FOLDER_SCALE_PROPERTY);
-
-  async function renderFolder(extra: Record<string, unknown> = {}) {
-    await renderRows("small", [withIcon], extra);
-    render(<ClassicFolder />);
-    return {
-      icon: getComputedStyle(screen.getByTestId("folder-icon")),
-      chevron: getComputedStyle(screen.getByTestId("chevron")),
-    };
-  }
-
-  it("is a user size field at 100% by default", () => {
-    const field = manifest.contributes?.settings?.user?.find(
-      (entry) => entry.key === "folderSize",
-    );
-    expect(field).toMatchObject({
-      type: "custom",
-      component: "folder-icon-size",
-      default: 100,
+    const app = await mountWithSettings(undefined, [plain], {
+      skipEmptySlot: false,
     });
+    const plainIcon = app.renderHostItems("icon", plain);
+    expect(plainIcon.querySelector("[data-data-icon]")).toBeNull();
   });
 
-  it("keeps a stored value inside 75-200", () => {
-    expect(normalizeFolderSize(200)).toBe(200);
-    expect(normalizeFolderSize(10)).toBe(75);
-    expect(normalizeFolderSize(400)).toBe(200);
-    expect(normalizeFolderSize(undefined)).toBe(100);
-  });
+  it("draws the icon via registerHostBadge when position is after", async () => {
+    const app = await mountWithSettings("after");
+    const iconEl = app.renderHostItems("icon", withIcon);
+    expect(iconEl.querySelector("[data-data-icon]")).toBeNull();
 
-  it("leaves folder icons alone at 100%", async () => {
-    const { icon } = await renderFolder({ folderSize: 100 });
-    expect(marked()).toBe(false);
-    expect(folderScale()).toBe("");
-    expect(icon.width).toBe("auto");
-  });
-
-  it("scales only the folder icon otherwise", async () => {
-    const { icon, chevron } = await renderFolder({ folderSize: 200 });
-    expect(marked()).toBe(true);
-    expect(folderScale()).toBe("2");
-    const size = "calc(1rem * var(--host-icons-folder-scale, 1))";
-    expect(icon.width).toBe(size);
-    expect(icon.height).toBe(size);
-    expect(chevron.width).toBe("auto");
-  });
-
-  it("drops the attribute when the plugin is disabled", async () => {
-    await renderFolder({ folderSize: 150 });
-    expect(marked()).toBe(true);
-    await act(async () => {
-      await rendered!.deactivate();
-    });
-    rendered = null;
-    expect(marked()).toBe(false);
-    expect(folderScale()).toBe("");
+    const badgeEl = app.renderHostItems("badge", withIcon);
+    expect(badgeEl.querySelector(".lucide-database")).not.toBeNull();
   });
 });

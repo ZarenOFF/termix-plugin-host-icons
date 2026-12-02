@@ -17,6 +17,12 @@ import {
 } from "@termix-ssh/plugin-sdk/ui";
 import { HostIcon } from "./HostIcon";
 import {
+  OPEN_MANAGE_ACTION,
+  invokePrivate,
+  isViewFrame,
+  refreshLibraryEverywhere,
+} from "./frame-bridge";
+import {
   CUSTOM_PREFIX,
   MAX_NAME_LENGTH,
   MAX_PNG_FILE_BYTES,
@@ -158,7 +164,7 @@ function UploadForm({
         kind: draft.kind,
         data: draft.data,
       });
-      await refreshLibrary(api);
+      await refreshLibraryEverywhere(api);
       toast.success(t("custom.uploaded"));
       setDraft(null);
       const id = data?.icon?.id;
@@ -291,7 +297,7 @@ function ManageRow({
     setBusy(true);
     try {
       await api.patch(`icons/${rawId(icon)}`, { name: name.trim() });
-      await refreshLibrary(api);
+      await refreshLibraryEverywhere(api);
       onDraft(null);
       toast.success(t("custom.renamed"));
     } catch (error) {
@@ -306,12 +312,12 @@ function ManageRow({
     setBusy(true);
     try {
       await api.delete(`icons/${rawId(icon)}`);
-      await refreshLibrary(api);
+      await refreshLibraryEverywhere(api);
       toast.success(t("custom.deleted"));
     } catch (error) {
       fail(error);
       // It may be gone already, or no longer ours: show what is true.
-      await refreshLibrary(api);
+      await refreshLibraryEverywhere(api);
     } finally {
       setBusy(false);
     }
@@ -363,7 +369,7 @@ function ManageRow({
       )}
       {/* The pane's own confirm sits under a modal dialog, so ask in a dialog. */}
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="sm:max-w-sm" data-host-icons-dialog="">
+        <DialogContent className="sm:max-w-sm" data-host-icons-dialog="sm">
           <DialogHeader>
             <DialogTitle>
               {t("custom.deleteTitle", { name: icon.name })}
@@ -465,7 +471,7 @@ export function ManageDialog({
         lastError = error;
       }
     }
-    await refreshLibrary(api);
+    await refreshLibraryEverywhere(api);
     setBusy(false);
     if (failed.length === 0) {
       toast.success(t("custom.renamed"));
@@ -515,7 +521,7 @@ export function ManageDialog({
           {shown.length > 0 ? (
             <ul
               data-testid="manage-list"
-              className="flex flex-col gap-2 min-w-0 max-h-[45vh] overflow-y-auto"
+              className="flex flex-col gap-2 min-w-0 max-h-72 overflow-y-auto"
             >
               {shown.map((icon) => (
                 <ManageRow
@@ -561,12 +567,23 @@ export function UploadedControls({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const api = usePluginApi();
   const canUpload = usePermission(UPLOAD_PERMISSION);
   const { icons } = useLibrary();
   const [managing, setManaging] = useState(false);
   const canManage = icons.some((icon) => icon.canEdit);
 
   if (!canUpload && !canManage) return null;
+
+  const openManage = () => {
+    if (isViewFrame()) {
+      void invokePrivate(OPEN_MANAGE_ACTION, () => {
+        void refreshLibrary(api);
+      });
+      return;
+    }
+    setManaging(true);
+  };
 
   return (
     <div className="flex flex-col gap-2 min-w-0" data-testid="uploaded-pack">
@@ -577,7 +594,7 @@ export function UploadedControls({
             variant="ghost"
             size="sm"
             disabled={disabled}
-            onClick={() => setManaging(true)}
+            onClick={openManage}
             className="h-7 px-2 text-xs"
           >
             {t("custom.manage")}

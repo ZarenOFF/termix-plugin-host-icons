@@ -5,8 +5,7 @@ import {
   type RenderedPluginApp,
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
-import * as plugin from "../../src/frontend/index";
+import { TestLegacyHostBadge, pluginWithRowBadge } from "./helpers/row-badge";
 import manifestJson from "../../manifest.json";
 import locales from "../../locales/en.json";
 
@@ -47,20 +46,20 @@ afterEach(async () => {
 });
 
 function Row({ host }: { host: TestHost }) {
-  const badges = hostBadgesFor(useHostBadges(), host as never);
   return (
     <div data-testid={`row-${host.id}`}>
-      {badges.map((badge) => {
-        const Badge = badge.component;
-        return <Badge key={badge.id} host={host as never} />;
-      })}
+      <TestLegacyHostBadge host={host as never} />
     </div>
   );
 }
 
 async function renderRows(hosts: TestHost[], values = {}) {
   userSettings.values = values;
-  rendered = await renderWithApp(plugin, { manifest, locales, hosts });
+  rendered = await renderWithApp(pluginWithRowBadge, {
+    manifest,
+    locales,
+    hosts,
+  });
   rendered.renderSlot("shell.overlay");
   render(
     <>

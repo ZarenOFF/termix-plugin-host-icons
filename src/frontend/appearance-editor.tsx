@@ -59,7 +59,7 @@ export function AppearanceEditor({
   // tells what is set.
   const badgeSummary = useBadgeSummary(value.badge);
   return (
-    <div className="flex flex-col gap-3 min-w-0 max-h-[80vh] overflow-y-auto p-1">
+    <div className="flex flex-col gap-3 min-w-0 max-h-[calc(100dvh-8rem)] overflow-y-auto p-1">
       <IconPicker
         value={value.icon}
         color={value.color}

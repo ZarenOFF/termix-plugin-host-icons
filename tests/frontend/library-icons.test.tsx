@@ -14,8 +14,8 @@ import {
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 import type { PluginApiClient } from "@termix-ssh/plugin-sdk/frontend";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
 import * as plugin from "../../src/frontend/index";
+import { TestLegacyHostBadge, pluginWithRowBadge } from "./helpers/row-badge";
 import { HostIcon, customIconUrl } from "../../src/frontend/HostIcon";
 import { IconPicker } from "../../src/frontend/IconPicker";
 import { findIcon, iconLabel, resolveHostIcon } from "../../src/frontend/icons";
@@ -263,19 +263,15 @@ const customHost = (id: string): TestHost => ({
 });
 
 function Row({ host }: { host: TestHost }) {
-  const badges = hostBadgesFor(useHostBadges(), host as never);
   return (
     <div data-testid={`row-${host.id}`}>
-      {badges.map((badge) => {
-        const Badge = badge.component;
-        return <Badge key={badge.id} host={host as never} />;
-      })}
+      <TestLegacyHostBadge host={host as never} />
     </div>
   );
 }
 
 async function renderRow(host: TestHost, api: PluginApiClient) {
-  rendered = await renderWithApp(plugin, {
+  rendered = await renderWithApp(pluginWithRowBadge, {
     manifest,
     locales,
     hosts: [host],
@@ -390,7 +386,7 @@ describe("badge with an uploaded icon", () => {
       tags: [],
       pluginSettings: {},
     };
-    rendered = await renderWithApp(plugin, {
+    rendered = await renderWithApp(pluginWithRowBadge, {
       manifest,
       locales,
       hosts: [customHost(PNG_ID), other],

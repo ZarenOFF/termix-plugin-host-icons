@@ -14,23 +14,17 @@
       "position": {
         "label": "Icon position",
         "description": "Where host icons show in the Hosts list.",
-        "large": "Large, left of the host",
-        "small": "Small, before the name",
-        "after": "Small, after the name"
+        "leading": "Left of the name",
+        "after": "After the name"
       },
       "size": {
         "label": "Icon size",
-        "description": "How big host icons are in the Hosts list, from 50% to 150%.",
+        "description": "How big leading host icons are inside the list's icon slot, from 50% to 100%.",
         "unit": "%"
       },
       "skipEmptySlot": {
         "label": "Indent only hosts with an icon",
-        "description": "With large icons, only hosts that have one move over. Turn this off to give hosts without an icon an empty space so all names line up."
-      },
-      "folderSize": {
-        "label": "Folder icon size",
-        "description": "How big folder icons are in the Hosts list, from 75% to 200% of their usual size. Works with the Classic Layout.",
-        "unit": "%"
+        "description": "When icons are left of the name, only hosts that have one move over. Turn this off to give hosts without an icon an empty space so all names line up."
       },
       "rules": {
         "label": "Automatic icons",

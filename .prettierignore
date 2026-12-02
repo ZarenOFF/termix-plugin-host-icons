@@ -8,3 +8,4 @@ locales/translated
 migrations/snapshot.json
 
 src/frontend/brands.generated.ts
+src/frontend/lucide.generated.ts

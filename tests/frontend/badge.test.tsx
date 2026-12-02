@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import {
   renderWithApp,
   type RenderedPluginApp,
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
 import * as plugin from "../../src/frontend/index";
+import { TestLegacyHostBadge, pluginWithRowBadge } from "./helpers/row-badge";
 import manifestJson from "../../manifest.json";
 import locales from "../../locales/en.json";
 
@@ -31,21 +31,16 @@ function makeHost(settings?: Record<string, unknown>) {
   };
 }
 
-// Draws a host's badges the way the Classic Layout host row does.
 function HostRowBadges({ host }: { host: TestHost }) {
-  const badges = hostBadgesFor(useHostBadges(), host as never);
   return (
     <div data-testid="row">
-      {badges.map((badge) => {
-        const Badge = badge.component;
-        return <Badge key={badge.id} host={host as never} />;
-      })}
+      <TestLegacyHostBadge host={host as never} />
     </div>
   );
 }
 
 async function renderRow(settings?: Record<string, unknown>) {
-  rendered = await renderWithApp(plugin, { manifest, locales });
+  rendered = await renderWithApp(pluginWithRowBadge, { manifest, locales });
   render(<HostRowBadges host={makeHost(settings)} />);
 }
 
@@ -89,5 +84,78 @@ describe("host icon badge", () => {
     await rendered!.deactivate();
     rendered = null;
     expect(screen.queryByTestId("host-icon-badge")).toBeNull();
+  });
+});
+
+describe("host leading icon (API 2 registerHostIcon)", () => {
+  it("draws Lucide icons with corner badges inside the SVG and keeps badge empty when leading", async () => {
+    const editable = makeHost({
+      icon: "database",
+      color: "#22c55e",
+      badge: "text:P1",
+      badgeColor: "#ef4444",
+    });
+    rendered = await renderWithApp(plugin, {
+      manifest,
+      locales,
+      hosts: [editable],
+    });
+    rendered.renderSlot("shell.overlay");
+
+    const iconEl = rendered.renderHostItems("icon", editable);
+    const img = iconEl.querySelector("img");
+    expect(img?.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(iconEl.querySelector("[title='Database']")).not.toBeNull();
+    expect(
+      rendered
+        .renderHostItems("badge", editable)
+        .querySelector("[data-data-view]"),
+    ).toBeNull();
+
+    await act(async () => {
+      await rendered!.deactivate();
+    });
+    rendered = null;
+  });
+
+  it("renders brand logos and text icons as base64 SVG images in registerHostIcon", async () => {
+    const plainText = makeHost({
+      icon: "text:frame:K8S",
+      color: "#38bdf8",
+      badge: "text:R1",
+    });
+    const brand = {
+      ...makeHost({ icon: "brand-ubuntu", color: "#e95420" }),
+      id: "2",
+      name: "ubuntu-1",
+    };
+    rendered = await renderWithApp(plugin, {
+      manifest,
+      locales,
+      hosts: [plainText, brand],
+    });
+
+    const textEl = rendered.renderHostItems("icon", plainText);
+    const textImg = textEl.querySelector("img");
+    expect(textImg?.getAttribute("src")).toMatch(
+      /^data:image\/svg\+xml;base64,/,
+    );
+    expect(
+      rendered
+        .renderHostItems("badge", plainText)
+        .querySelector("[data-data-view]"),
+    ).toBeNull();
+
+    const brandEl = rendered.renderHostItems("icon", brand);
+    const brandImg = brandEl.querySelector("img");
+    expect(brandImg?.getAttribute("src")).toMatch(
+      /^data:image\/svg\+xml;base64,/,
+    );
+    expect(brandEl.querySelector("[title='Ubuntu']")).not.toBeNull();
+    expect(
+      rendered
+        .renderHostItems("badge", brand)
+        .querySelector("[data-data-view]"),
+    ).toBeNull();
   });
 });

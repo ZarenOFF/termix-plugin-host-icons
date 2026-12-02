@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Palette } from "lucide-react";
 import {
   notifyHostsChanged,
   useHost,
@@ -13,9 +14,15 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  PluginIcon,
 } from "@termix-ssh/plugin-sdk/ui";
 import { AppearanceEditor } from "./appearance-editor";
+import {
+  closeHelpOverlay,
+  closeManageOverlay,
+  closeRuleLookOverlay,
+  useOverlayDialogs,
+} from "./frame-bridge";
+import { HelpDialog } from "./help";
 import { IconPreview } from "./IconPicker";
 import {
   BADGE_COLOR_KEY,
@@ -28,7 +35,9 @@ import {
 } from "./icons";
 import { useLibrary } from "./library";
 import { useIconLayout, type Preferences } from "./preferences";
+import { RuleLookDialog } from "./rule-look";
 import { resolveAppearance } from "./rules";
+import { ManageDialog } from "./uploaded";
 
 export const MENU_ITEM_ID = "change-icon";
 export const OVERLAY_ACTION_ID = `${PLUGIN_ID}.change-icon`;
@@ -74,9 +83,7 @@ export function canChangeIcon(host: PluginHostRecord): boolean {
   return host.permissionLevel === "edit" || host.permissionLevel === "manage";
 }
 
-export function ChangeIconMenuIcon({ className }: { className?: string }) {
-  return <PluginIcon name="Palette" className={className} />;
-}
+export const ChangeIconMenuIcon = Palette;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -233,14 +240,32 @@ export function createChangeIconOverlay(
 ) {
   return function ChangeIconOverlay() {
     const hostId = useSyncExternalStore(state.subscribe, state.get, state.get);
-    if (!hostId) return null;
+    const { manage, ruleLook, help } = useOverlayDialogs();
     return (
-      <ChangeIconDialog
-        key={hostId}
-        hostId={hostId}
-        preferences={preferences}
-        onClose={state.close}
-      />
+      <>
+        {hostId && (
+          <ChangeIconDialog
+            key={hostId}
+            hostId={hostId}
+            preferences={preferences}
+            onClose={state.close}
+          />
+        )}
+        {manage && <ManageDialog open onClose={closeManageOverlay} />}
+        {help && <HelpDialog open onClose={closeHelpOverlay} />}
+        {ruleLook && (
+          <RuleLookDialog
+            rule={ruleLook.rule}
+            n={ruleLook.n}
+            onClose={closeRuleLookOverlay}
+            onSave={(patch) => {
+              const { onSave } = ruleLook;
+              closeRuleLookOverlay();
+              if (Object.keys(patch).length > 0) onSave(patch);
+            }}
+          />
+        )}
+      </>
     );
   };
 }

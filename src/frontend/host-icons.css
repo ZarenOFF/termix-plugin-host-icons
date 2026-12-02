@@ -1,77 +1,7 @@
 /*
- * Where the host icon badge sits in the Hosts list.
- *
- * Plugins can only add badges, and the Classic Layout draws them in the
- * host name row after the name. These rules move only this plugin's own
- * badge. The large icon also gives the row's text column room on the left,
- * matched on the badge itself, so no other row is touched. If the layout's
- * markup ever changes, the large selectors stop matching and the icon stays
- * small before the name instead of covering the text.
+ * Styles for Host Icons dialogs, picker tiles, and corner badge knockout
+ * masks inside the plugin's sandboxed frames.
  */
-
-/*
- * --host-icons-scale is the user's Icon size setting (1 = 100%), set on the
- * root by preferences.tsx. Every size below is multiplied by it.
- */
-[data-host-icon-position="small"]
-  > :is(svg, [data-custom-icon], [data-host-icon-layers]),
-[data-host-icon-position="after"]
-  > :is(svg, [data-custom-icon], [data-host-icon-layers]) {
-  width: calc(0.875rem * var(--host-icons-scale, 1));
-  height: calc(0.875rem * var(--host-icons-scale, 1));
-}
-
-/* small, and large until the layout rules below apply */
-[data-host-icon-position="small"],
-[data-host-icon-position="large"] {
-  order: -1;
-}
-
-/* large: the text column of a row whose name row holds the icon */
-div:has(> [data-drag-label] > [data-host-icon-position="large"]) {
-  padding-left: calc(2.25rem * var(--host-icons-scale, 1));
-}
-
-/*
- * The icon is placed against the name row, not the whole column: comfortable
- * rows open the action tray below the name in the same column, and a box the
- * height of the column would pull the icon down to its middle.
- */
-[data-drag-label]:has(> [data-host-icon-position="large"]) {
-  position: relative;
-}
-
-[data-drag-label] > [data-host-icon-position="large"] {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(-2.25rem * var(--host-icons-scale, 1));
-  width: calc(2.25rem * var(--host-icons-scale, 1));
-  justify-content: center;
-}
-
-/*
- * With the address line (a span) under the name, center on both. The 3.5px
- * gap and the 11px address line are Classic Layout's.
- */
-[data-drag-label]:has(+ span) > [data-host-icon-position="large"] {
-  bottom: calc(-3.5px - 11px);
-}
-
-/*
- * Taller than a bare name row; the row's own padding takes the overhang.
- * An uploaded icon is an img or a masked span, marked data-custom-icon,
- * and is sized like an svg. So is the wrapper of an icon with a corner badge
- * (data-host-icon-layers): only the badge's direct child is sized here, the
- * layers inside fill the wrapper by themselves.
- */
-[data-drag-label]
-  > [data-host-icon-position="large"]
-  > :is(svg, [data-custom-icon], [data-host-icon-layers]) {
-  width: auto;
-  height: calc(1.375rem * var(--host-icons-scale, 1));
-  aspect-ratio: 1;
-}
 
 /*
  * The corner badge is a circle of radius 7.25 on the 24 unit box, centered at
@@ -113,10 +43,9 @@ div:has(> [data-drag-label] > [data-host-icon-position="large"]) {
 }
 
 /*
- * The picker draws icons at the size the list does: --host-icons-base is the
- * list's icon size for the user's position, set on the root by
- * preferences.tsx, and the scale applies on top. A tile grows with its icon,
- * and a grid has 8 columns, fewer when that many tiles of the size don't fit.
+ * The picker draws icons at the size matching the user's position setting
+ * (--host-icons-base, set on the root by preferences.tsx and ViewFrameSync).
+ * A grid has 8 columns at most, fewer when tiles don't fit.
  */
 [data-host-icons-grid],
 [data-host-icons-tile],
@@ -149,6 +78,18 @@ div:has(> [data-drag-label] > [data-host-icon-position="large"]) {
 }
 
 /*
+ * In API 2, shell.overlay runs inside the background iframe (fit="fill"),
+ * where core's base body background is opaque unless cleared. Keep html/body
+ * transparent so the app shows through behind our dialog overlay dim.
+ */
+html[data-host-icons-overlay-frame],
+html[data-host-icons-overlay-frame] body,
+html:has([data-host-icons-dialog]),
+body:has([data-host-icons-dialog]) {
+  background: transparent !important;
+}
+
+/*
  * Termix blurs the whole app behind a dialog. Every hover in our icon grid
  * then repaints over that blur, which made the Change icon dialog lag, so
  * our dialog drops the blur. A plain dim is cheap, and without the blur
@@ -157,6 +98,23 @@ div:has(> [data-drag-label] > [data-host-icon-position="large"]) {
 body:has([data-host-icons-dialog]) [data-slot="dialog-overlay"] {
   backdrop-filter: none;
   background-color: var(--overlay, rgb(0 0 0 / 0.5));
+  transition: none;
+}
+
+/*
+ * The background iframe sits at 0x0 while hidden and jumps to 100vw x 100vh
+ * when an overlay opens. Fixed rem bounds avoid a @media (min-width: 40rem)
+ * flip from full width, and transition: none stops DialogContent's
+ * duration-100 (with CSS's default transition-property: all) from animating
+ * width/max-width across that resize. Keyframe enter animations still run.
+ */
+[data-host-icons-dialog] {
+  max-width: min(32rem, calc(100% - 2rem));
+  transition: none;
+}
+
+[data-host-icons-dialog="sm"] {
+  max-width: min(24rem, calc(100% - 2rem));
 }
 
 /*
@@ -229,19 +187,4 @@ body:has([data-host-icons-dialog]) [data-slot="dialog-overlay"] {
   [data-host-icons-collapse] > * {
     transition: none;
   }
-}
-
-/*
- * Folder icons at the user's Folder icon size, --host-icons-folder-scale of
- * the layout's 1rem, set on the root only while it isn't 100%. The Classic
- * Layout's folder row is a div with role button and aria-expanded, its folder
- * icon the svg right before the name's span (the chevron before it is
- * followed by the icon or a checkbox div). Credential folders have no role.
- * If the markup changes, folders keep the layout's own size.
- */
-:root[data-host-icons-folders]
-  [role="button"][aria-expanded].group\/folder
-  > svg:has(+ span) {
-  width: calc(1rem * var(--host-icons-folder-scale, 1));
-  height: calc(1rem * var(--host-icons-folder-scale, 1));
 }

@@ -131,6 +131,7 @@ export const library = {
   reset(): void {
     // Anything in flight belongs to the old session.
     sequence++;
+    initialRequested = false;
     if (state === EMPTY) return;
     state = EMPTY;
     emit();
@@ -164,6 +165,20 @@ export function findCustomIcon(id: string): CustomIconDef | undefined {
 }
 
 let sequence = 0;
+let initialRequested = false;
+
+/**
+ * Loads the library at most once per session unless `refreshLibrary` is called
+ * explicitly, so multiple settings components in the same view frame share one
+ * initial GET /icons request.
+ */
+export async function ensureLibrary(api: PluginApiClient): Promise<boolean> {
+  if (state.loaded || initialRequested) return true;
+  initialRequested = true;
+  const ok = await refreshLibrary(api);
+  if (!ok) initialRequested = false;
+  return ok;
+}
 
 /**
  * Reads the library from the server into the store. A slower, older request
@@ -172,6 +187,7 @@ let sequence = 0;
  * custom icons as empty slots.
  */
 export async function refreshLibrary(api: PluginApiClient): Promise<boolean> {
+  initialRequested = true;
   const mine = ++sequence;
   try {
     const { data } = await api.get<{ icons?: unknown }>("/icons");

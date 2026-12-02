@@ -11,8 +11,7 @@ import {
   type RenderedPluginApp,
 } from "@termix-ssh/plugin-sdk/testing";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { hostBadgesFor, useHostBadges } from "@termix-ssh/plugin-sdk/ui";
-import * as plugin from "../../src/frontend/index";
+import { TestLegacyHostBadge, pluginWithRowBadge } from "./helpers/row-badge";
 import { HostIcon } from "../../src/frontend/HostIcon";
 import { IconPicker } from "../../src/frontend/IconPicker";
 import {
@@ -389,20 +388,16 @@ describe("rule with a text icon", () => {
       pluginSettings: {},
     };
     userSettings.values = { rules: [rule] };
-    rendered = await renderWithApp(plugin, {
+    rendered = await renderWithApp(pluginWithRowBadge, {
       manifest,
       locales,
       hosts: [host],
     });
     rendered.renderSlot("shell.overlay");
     function Row() {
-      const badges = hostBadgesFor(useHostBadges(), host as never);
       return (
         <div data-testid="row">
-          {badges.map((badge) => {
-            const Badge = badge.component;
-            return <Badge key={badge.id} host={host as never} />;
-          })}
+          <TestLegacyHostBadge host={host as never} />
         </div>
       );
     }
